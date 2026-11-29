@@ -4,7 +4,7 @@ Personal end-of-year countdown tracker. Plan lunches and dinners, tick off daily
 
 - **Phone view:** Day (meals, habits, events; swipe between days), Plan (fill in meals for the days ahead), Events, Manage.
 - **Desktop view:** calendar grid of the tracked weeks plus a side panel with Day, Exclude, Habits, Events and Dates tabs.
-- **Advent calendar:** each day from 1 to 24 December has a door to open (future doors stay locked) and a note for what was inside. The desktop calendar shows each door as opened, missed or still to come.
+- **Advent calendar:** 24 doors, one per day, ending on the last tracked day. Door 24 falls on the end date, so with 26 Nov → 19 Dec door 1 is 26 Nov. Open a door on its day or early, and note what was inside. Swipe or use the arrows to reach other days' doors. The doors move with the end date.
 - **Exclusions:** switch off a whole day or just its lunch or dinner. Excluded slots drop out of the meal count, and excluded days drop out of habit stats.
 - **Variable dates:** the first day, the last day before the holiday and the holiday name can all be changed in the Dates tab. Each one falls back to an env var, then to a built-in default.
 
@@ -97,7 +97,7 @@ The schema is versioned with `PRAGMA user_version`. On startup the server runs a
 | `PUT /api/exclusions` | `{ dates: [...], scope: "day"\|"lunch"\|"dinner", excluded: bool }` |
 | `POST /api/habits` · `PATCH /api/habits/:id` · `DELETE /api/habits/:id` | `{ name }` · `{ name?, archived?, sort? }` |
 | `PUT /api/habits/:id/checks/:date` | `{ done: bool }` |
-| `PUT /api/advent/:date` | `{ opened?, note? }`. Only 1–24 December. Clearing both removes the entry |
+| `PUT /api/advent/:door` | `{ opened?, note? }`. `door` is 1–24, and door 24 is the last tracked day. Clearing both removes the entry |
 | `POST /api/events` · `PATCH /api/events/:id` · `DELETE /api/events/:id` | `{ title, startDate, endDate?, notes? }` |
 
 ## Layout

@@ -43,7 +43,7 @@ CREATE TABLE events (
 `;
 
 // MIGRATIONS[n] upgrades a database from version n-1 to n. Never edit a shipped step; add a new one.
-const MIGRATIONS = [
+export const MIGRATIONS = [
   null,
   (db) => db.exec(SCHEMA_V1),
   (db) =>
@@ -53,6 +53,21 @@ const MIGRATIONS = [
         opened INTEGER NOT NULL DEFAULT 0,
         note   TEXT NOT NULL DEFAULT ''
       );
+    `),
+  // v3: advent doors keyed by door number (1–24). Door 24 falls on the last tracked day,
+  // so door dates follow the endDate setting. Old rows were 1–24 December, i.e. door = day.
+  (db) =>
+    db.exec(`
+      CREATE TABLE advent_doors (
+        door   INTEGER PRIMARY KEY CHECK (door BETWEEN 1 AND 24),
+        opened INTEGER NOT NULL DEFAULT 0,
+        note   TEXT NOT NULL DEFAULT ''
+      );
+      INSERT OR REPLACE INTO advent_doors (door, opened, note)
+        SELECT CAST(substr(date, 9, 2) AS INTEGER), opened, note FROM advent
+        WHERE substr(date, 6, 2) = '12' AND CAST(substr(date, 9, 2) AS INTEGER) BETWEEN 1 AND 24
+        ORDER BY date;
+      DROP TABLE advent;
     `),
 ];
 export const SCHEMA_VERSION = MIGRATIONS.length - 1;

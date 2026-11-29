@@ -1,5 +1,5 @@
 import { useTracker } from '../store';
-import { addDays, adventDoor, dateRange, fmtDayMonth, parseISO, startOfWeek } from '../dates';
+import { addDays, dateRange, fmtDayMonth, parseISO, startOfWeek } from '../dates';
 import { SLOTS, SLOT_LABEL } from '../types';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -26,8 +26,9 @@ export function Calendar({ selected, onSelect }: { selected: string; onSelect: (
           );
         }
         const dayExcluded = index.isDayExcluded(d);
-        const door = adventDoor(d);
-        const doorOpen = !!index.advent(d)?.opened;
+        const door = index.doorOn(d);
+        const doorEntry = door === null ? undefined : index.advent(door);
+        const doorOpen = !!doorEntry?.opened;
         const events = index.eventsOn(d);
         const cls = ['cal-cell', d === today && 'is-today', d === selected && 'is-selected', dayExcluded && 'excluded', d < today && 'is-past']
           .filter(Boolean)
@@ -41,8 +42,10 @@ export function Calendar({ selected, onSelect }: { selected: string; onSelect: (
                   class={`door-badge ${doorOpen ? 'open' : d < today ? 'missed' : ''}`}
                   role="img"
                   aria-label={`Advent door ${door} ${doorOpen ? 'opened' : 'not opened'}`}
-                  title={`Advent door ${door}: ${doorOpen ? 'opened' + (index.advent(d)?.note ? ` (${index.advent(d)?.note})` : '') : d < today ? 'not opened yet' : 'still to come'}`}
-                />
+                  title={`Advent door ${door}: ${doorOpen ? 'opened' + (doorEntry?.note ? ` (${doorEntry.note})` : '') : d < today ? 'not opened yet' : 'still to come'}`}
+                >
+                  {door}
+                </span>
               )}
               <span class="grow" />
               {d === endDate && (

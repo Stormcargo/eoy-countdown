@@ -44,7 +44,8 @@ export interface TrackerEvent {
 }
 
 export interface AdventDoor {
-  date: string;
+  /** 1–24; door 24 falls on the last tracked day (settings.endDate). */
+  door: number;
   opened: boolean;
   note: string;
 }

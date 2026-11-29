@@ -1,7 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadConfig } from './config.js';
-import { openDb, SCHEMA_VERSION } from './db.js';
+import { openDb, SCHEMA_VERSION, MIGRATIONS } from './db.js';
 import { buildApp } from './app.js';
 
 let app;
@@ -109,43 +109,47 @@ test('habits CRUD and checks cascade on delete', async () => {
   assert.equal((await req('PUT', `/api/habits/${h.id}/checks/2026-11-26`, { done: true })).status, 404);
 });
 
-test('advent doors: open, note, clear, and date limits', async () => {
-  let { body } = await req('PUT', '/api/advent/2026-12-01', { opened: true });
-  assert.deepEqual(body, { date: '2026-12-01', opened: true, note: '' });
-  await req('PUT', '/api/advent/2026-12-01', { note: ' Chocolate bell ' });
+test('advent doors: open, note, clear, and door limits', async () => {
+  let { body } = await req('PUT', '/api/advent/1', { opened: true });
+  assert.deepEqual(body, { door: 1, opened: true, note: '' });
+  await req('PUT', '/api/advent/1', { note: ' Chocolate bell ' });
   ({ body } = await req('GET', '/api/state'));
-  assert.deepEqual(body.advent, [{ date: '2026-12-01', opened: true, note: 'Chocolate bell' }]);
+  assert.deepEqual(body.advent, [{ door: 1, opened: true, note: 'Chocolate bell' }]);
 
-  await req('PUT', '/api/advent/2026-12-01', { opened: false, note: '' });
+  await req('PUT', '/api/advent/1', { opened: false, note: '' });
   ({ body } = await req('GET', '/api/state'));
   assert.deepEqual(body.advent, []);
 
-  assert.equal((await req('PUT', '/api/advent/2026-11-30', { opened: true })).status, 400);
-  assert.equal((await req('PUT', '/api/advent/2026-12-25', { opened: true })).status, 400);
-  assert.equal((await req('PUT', '/api/advent/2026-12-24', { opened: true })).status, 200);
+  assert.equal((await req('PUT', '/api/advent/0', { opened: true })).status, 400);
+  assert.equal((await req('PUT', '/api/advent/25', { opened: true })).status, 400);
+  assert.equal((await req('PUT', '/api/advent/24', { opened: true })).status, 200);
 });
 
-test('migrates a v1 database to the current schema without losing data', async () => {
+test('migrates a v2 database (date-keyed advent) to the current schema', async () => {
   const { mkdtempSync, rmSync } = await import('node:fs');
   const { join } = await import('node:path');
   const { tmpdir } = await import('node:os');
+  const { DatabaseSync } = await import('node:sqlite');
   const dir = mkdtempSync(join(tmpdir(), 'eoy-'));
-  const file = join(dir, 'v1.db');
+  const file = join(dir, 'v2.db');
   const config = loadConfig({});
   try {
-    // Build a v1 database: current schema minus later tables, version stamped as 1.
-    let db = openDb(file, config);
-    db.exec('DROP TABLE advent; PRAGMA user_version = 1;');
-    db.prepare("INSERT INTO habits (name) VALUES ('Gym')").run();
-    db.close();
+    // Hand-build a v2 database with data in it.
+    let raw = new DatabaseSync(file);
+    MIGRATIONS[1](raw);
+    MIGRATIONS[2](raw);
+    raw.exec('PRAGMA user_version = 2');
+    raw.prepare("INSERT INTO habits (name) VALUES ('Gym')").run();
+    raw.prepare("INSERT INTO advent (date, opened, note) VALUES ('2026-12-03', 1, 'Star')").run();
+    raw.close();
 
-    db = openDb(file, config);
+    const db = openDb(file, config);
     assert.equal(db.prepare('PRAGMA user_version').get().user_version, SCHEMA_VERSION);
     app = buildApp({ db, config });
     const { body } = await req('GET', '/api/state');
     assert.equal(body.habits[0].name, 'Gym');
-    assert.equal(body.events.length, 1, 'seed must not run again on upgrade');
-    assert.deepEqual(body.advent, []);
+    assert.equal(body.events.length, 0, 'seed must not run on upgrade');
+    assert.deepEqual(body.advent, [{ door: 3, opened: true, note: 'Star' }]);
     db.close();
   } finally {
     rmSync(dir, { recursive: true, force: true });

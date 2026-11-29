@@ -64,7 +64,7 @@ export function buildApp({ db, config, staticDir, logger = false }) {
         )
         .all(),
       advent: db
-        .prepare('SELECT date, opened, note FROM advent ORDER BY date')
+        .prepare('SELECT door, opened, note FROM advent_doors ORDER BY door')
         .all()
         .map((a) => ({ ...a, opened: !!a.opened })),
     };
@@ -270,12 +270,12 @@ export function buildApp({ db, config, staticDir, logger = false }) {
     },
   );
 
-  // ---------- advent calendar (1–24 December) ----------
+  // ---------- advent calendar: doors 1–24, door 24 on the last tracked day ----------
   app.put(
-    '/api/advent/:date',
+    '/api/advent/:door',
     {
       schema: {
-        params: { type: 'object', properties: { date: DATE } },
+        params: { type: 'object', properties: { door: { type: 'integer', minimum: 1, maximum: 24 } } },
         body: {
           type: 'object',
           additionalProperties: false,
@@ -287,22 +287,19 @@ export function buildApp({ db, config, staticDir, logger = false }) {
       },
     },
     async (req) => {
-      const { date } = req.params;
-      assertDate(date, 'date');
-      const [, month, day] = date.split('-').map(Number);
-      if (month !== 12 || day > 24) throw new HttpError(400, 'Advent doors run from 1 to 24 December');
-      const existing = db.prepare('SELECT opened, note FROM advent WHERE date = ?').get(date);
+      const { door } = req.params;
+      const existing = db.prepare('SELECT opened, note FROM advent_doors WHERE door = ?').get(door);
       const opened = req.body.opened ?? !!existing?.opened;
       const note = (req.body.note ?? existing?.note ?? '').trim();
       if (!opened && !note) {
-        db.prepare('DELETE FROM advent WHERE date = ?').run(date);
+        db.prepare('DELETE FROM advent_doors WHERE door = ?').run(door);
       } else {
         db.prepare(
-          `INSERT INTO advent (date, opened, note) VALUES (?, ?, ?)
-           ON CONFLICT(date) DO UPDATE SET opened = excluded.opened, note = excluded.note`,
-        ).run(date, opened ? 1 : 0, note);
+          `INSERT INTO advent_doors (door, opened, note) VALUES (?, ?, ?)
+           ON CONFLICT(door) DO UPDATE SET opened = excluded.opened, note = excluded.note`,
+        ).run(door, opened ? 1 : 0, note);
       }
-      return { date, opened, note };
+      return { door, opened, note };
     },
   );
 

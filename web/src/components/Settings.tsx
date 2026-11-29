@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useTracker } from '../store';
-import { dateRange, fmtShort } from '../dates';
+import { addDays, dateRange, fmtShort } from '../dates';
 import type { SettingKey, SettingSource } from '../types';
 
 const SOURCE_LABEL: Record<SettingSource, string> = {
@@ -92,8 +92,13 @@ export function Settings() {
       )}
       <p class="muted small">
         {days > 0 ? `${days} days tracked: ${fmtShort(draft.startDate)} → ${fmtShort(draft.endDate)}.` : 'Pick a valid range.'}{' '}
-        Meals, notes and ticks outside the range are kept, just hidden.
+        Meals and ticks outside the range are kept, just hidden.
       </p>
+      {draft.endDate && (
+        <p class="muted small">
+          Advent calendar: door 24 is on the last day, so door 1 is {fmtShort(addDays(draft.endDate, -23))}.
+        </p>
+      )}
       {err && <p class="error small">{err}</p>}
       <div class="row gap">
         <button class="btn" type="submit" disabled={!dirty || days === 0}>

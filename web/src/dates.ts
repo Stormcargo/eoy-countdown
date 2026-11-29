@@ -35,12 +35,6 @@ export function dateRange(start: string, end: string): string[] {
 export const weekday = (iso: string) => parseISO(iso).getDay();
 export const isWeekend = (iso: string) => [0, 6].includes(weekday(iso));
 
-/** Advent door number (1–24) for a December date, otherwise null. */
-export function adventDoor(iso: string): number | null {
-  const [, m, d] = iso.split('-').map(Number);
-  return m === 12 && d <= 24 ? d : null;
-}
-
 /** Monday on or before the date. */
 export const startOfWeek = (iso: string) => addDays(iso, -((weekday(iso) + 6) % 7));
 

@@ -1,7 +1,7 @@
 import { createContext, type ComponentChildren } from 'preact';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { api } from './api';
-import { adventDoor, dateRange, todayISO } from './dates';
+import { addDays, dateRange, diffDays, todayISO } from './dates';
 import type { AdventDoor, Habit, Meal, Scope, SettingKey, Slot, State, TrackerEvent } from './types';
 import { SLOTS } from './types';
 
@@ -12,7 +12,7 @@ export function buildIndex(state: State, today: string) {
   const meals = new Map(state.meals.map((m) => [key(m.date, m.slot), m]));
   const excluded = new Set(state.exclusions.map((e) => key(e.date, e.scope)));
   const checks = new Set(state.checks.map((c) => key(c.habitId, c.date)));
-  const advent = new Map(state.advent.map((a) => [a.date, a]));
+  const advent = new Map(state.advent.map((a) => [a.door, a]));
   const { startDate, endDate } = state.settings;
   const days = dateRange(startDate, endDate);
   const activeHabits = state.habits.filter((h) => !h.archived);
@@ -25,6 +25,14 @@ export function buildIndex(state: State, today: string) {
   const isDone = (habitId: number, date: string) => checks.has(key(habitId, date));
   const eventsOn = (date: string) => state.events.filter((e) => e.startDate <= date && e.endDate >= date);
   const inRange = (date: string) => date >= startDate && date <= endDate;
+
+  // Advent: 24 doors ending on the last tracked day (door 24 = endDate).
+  const DOORS = 24;
+  const doorDate = (door: number) => addDays(endDate, door - DOORS);
+  const doorOn = (date: string): number | null => {
+    const n = DOORS - diffDays(date, endDate);
+    return n >= 1 && n <= DOORS ? n : null;
+  };
 
   // ---- stats ----
   let slots = 0;
@@ -52,9 +60,10 @@ export function buildIndex(state: State, today: string) {
     }
     return { habit: h, done, possible: elapsed.length, streak };
   });
-  // Advent doors that are due (tracked, in December 1–24, up to today).
-  const doorsDue = days.filter((d) => adventDoor(d) !== null && d <= today);
-  const doorsOpened = doorsDue.filter((d) => advent.get(d)?.opened).length;
+  // Advent doors that are due: on a tracked day up to today.
+  // Doors on tracked days (normally all 24) and how many are open, including early ones.
+  const doorDays = days.filter((d) => doorOn(d) !== null);
+  const doorsOpened = doorDays.filter((d) => advent.get(doorOn(d)!)?.opened).length;
 
   const habitDone = habitStats.reduce((n, s) => n + s.done, 0);
   const habitPossible = habitStats.reduce((n, s) => n + s.possible, 0);
@@ -69,8 +78,10 @@ export function buildIndex(state: State, today: string) {
     isDone,
     eventsOn,
     inRange,
-    advent: (date: string): AdventDoor | undefined => advent.get(date),
-    stats: { slots, planned, unplannedAhead, habitStats, habitDone, habitPossible, doorsDue: doorsDue.length, doorsOpened },
+    advent: (door: number): AdventDoor | undefined => advent.get(door),
+    doorDate,
+    doorOn,
+    stats: { slots, planned, unplannedAhead, habitStats, habitDone, habitPossible, doorsTotal: doorDays.length, doorsOpened },
   };
 }
 
@@ -185,15 +196,15 @@ function useTrackerState() {
           () => api.deleteHabit(id),
         ).catch(() => {}),
 
-      saveAdvent: (date: string, patch: Partial<Pick<AdventDoor, 'opened' | 'note'>>) =>
+      saveAdvent: (door: number, patch: Partial<Pick<AdventDoor, 'opened' | 'note'>>) =>
         mutate(
           (s) => {
-            const old = s.advent.find((a) => a.date === date);
-            const next: AdventDoor = { date, opened: false, note: '', ...old, ...patch };
+            const old = s.advent.find((a) => a.door === door);
+            const next: AdventDoor = { door, opened: false, note: '', ...old, ...patch };
             const rest = s.advent.filter((a) => a !== old);
             return { ...s, advent: next.opened || next.note.trim() ? [...rest, next] : rest };
           },
-          () => api.saveAdvent(date, patch),
+          () => api.saveAdvent(door, patch),
         ).catch(() => {}),
 
       addEvent: (e: Omit<TrackerEvent, 'id'>) =>

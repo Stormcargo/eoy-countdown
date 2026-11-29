@@ -34,8 +34,8 @@ export const api = {
   deleteHabit: (id: number) => call<void>('DELETE', `/api/habits/${id}`),
   setCheck: (habitId: number, date: string, done: boolean) =>
     call<Check>('PUT', `/api/habits/${habitId}/checks/${date}`, { done }),
-  saveAdvent: (date: string, patch: Partial<Pick<AdventDoor, 'opened' | 'note'>>) =>
-    call<AdventDoor>('PUT', `/api/advent/${date}`, patch),
+  saveAdvent: (door: number, patch: Partial<Pick<AdventDoor, 'opened' | 'note'>>) =>
+    call<AdventDoor>('PUT', `/api/advent/${door}`, patch),
   addEvent: (e: EventInput) => call<TrackerEvent>('POST', '/api/events', e),
   updateEvent: (id: number, patch: Partial<EventInput>) => call<TrackerEvent>('PATCH', `/api/events/${id}`, patch),
   deleteEvent: (id: number) => call<void>('DELETE', `/api/events/${id}`),

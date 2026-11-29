@@ -1,6 +1,6 @@
 import { useRef } from 'preact/hooks';
 import { useTracker } from '../store';
-import { addDays, adventDoor, diffDays, fmtLong } from '../dates';
+import { addDays, diffDays, fmtLong, fmtShort } from '../dates';
 import { SLOTS, SLOT_LABEL, type Slot } from '../types';
 import { AutoField, EventChips, MealField, Empty } from './ui';
 
@@ -77,15 +77,35 @@ export function DayView({ date, onDate, swipe = false }: { date: string; onDate:
   );
 }
 
+/** Advent card: 24 doors ending on the last tracked day. Before door 1 it shows a countdown. */
 function AdventCard({ date }: { date: string }) {
   const { index, actions, today } = useTracker();
-  const door = adventDoor(date);
-  if (door === null) return null;
-  const entry = index.advent(date);
+  const door = index.doorOn(date);
+  const firstDoor = index.doorDate(1);
+  if (door === null && date > firstDoor) return null;
+
+  const { doorsTotal, doorsOpened } = index.stats;
+
+  if (door === null) {
+    const wait = diffDays(today, firstDoor);
+    return (
+      <section class="card advent" aria-label="Advent calendar">
+        <div class="advent-row">
+          <div class="grow">
+            <h3>Advent calendar</h3>
+            <div class="muted small">
+              Door 1 opens {fmtShort(firstDoor)}
+              {wait > 0 && ` · ${wait} day${wait === 1 ? '' : 's'} to go`}
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const entry = index.advent(door);
   const opened = !!entry?.opened;
-  const locked = date > today && !opened;
-  const wait = diffDays(today, date);
-  const { doorsDue, doorsOpened } = index.stats;
+  const early = diffDays(today, date); // > 0 for a future door
   return (
     <section class={`card advent ${opened ? 'is-open' : ''}`} aria-label="Advent calendar">
       <div class="advent-row">
@@ -93,32 +113,31 @@ function AdventCard({ date }: { date: string }) {
           class={`advent-door ${opened ? 'open' : ''}`}
           aria-pressed={opened}
           aria-label={opened ? `Door ${door} opened. Tap to undo` : `Open door ${door}`}
-          disabled={locked}
-          onClick={() => actions.saveAdvent(date, { opened: !opened })}
+          onClick={() => actions.saveAdvent(door, { opened: !opened })}
         >
           <span class="advent-num">{door}</span>
         </button>
         <div class="grow">
           <h3>Advent calendar · door {door}</h3>
           <div class="muted small">
-            {locked
-              ? `Opens in ${wait} day${wait === 1 ? '' : 's'}`
-              : opened
-                ? 'Opened ✓ · tap the door to undo'
+            {opened
+              ? 'Opened ✓ · tap the door to undo'
+              : early > 0
+                ? `Due in ${early} day${early === 1 ? '' : 's'} · tap to open early`
                 : 'Tap the door to open it'}
           </div>
-          {doorsDue > 0 && (
+          {doorsTotal > 0 && (
             <div class="muted small">
-              {doorsOpened}/{doorsDue} doors opened so far
+              {doorsOpened}/{doorsTotal} doors opened
             </div>
           )}
         </div>
       </div>
       {opened && (
         <AutoField
-          key={date}
+          key={door}
           value={entry?.note ?? ''}
-          onSave={(v) => actions.saveAdvent(date, { note: v })}
+          onSave={(v) => actions.saveAdvent(door, { note: v })}
           placeholder="What was inside?"
           label={`Advent door ${door}: what was inside`}
         />
@@ -157,10 +176,7 @@ function MealCard({ date, slot }: { date: string; slot: Slot }) {
       {excluded ? (
         <p class="muted small">Not tracking {SLOT_LABEL[slot].toLowerCase()} this day.</p>
       ) : (
-        <>
-          <MealField date={date} slot={slot} field="plan" placeholder={`What's for ${slot}?`} label={`${slot} plan`} />
-          <MealField date={date} slot={slot} field="notes" placeholder="Notes (shopping, prep…)" multiline label={`${slot} notes`} />
-        </>
+        <MealField date={date} slot={slot} field="plan" placeholder={`What's for ${slot}?`} label={`${slot} plan`} />
       )}
     </div>
   );

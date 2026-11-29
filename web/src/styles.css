@@ -862,46 +862,27 @@ button:focus-visible {
   border-style: solid;
   transform: perspective(200px) rotateY(-18deg);
 }
-.advent-door:disabled {
-  opacity: 0.45;
-  cursor: default;
-  filter: grayscale(0.4);
-}
 .door-badge {
-  position: relative;
-  display: inline-block;
+  display: inline-grid;
+  place-items: center;
   vertical-align: middle;
   flex: none;
-  width: 12px;
-  height: 15px;
-  border-radius: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  border-radius: 4px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
   border: 1.5px dashed var(--advent-gold);
-  opacity: 0.7;
-}
-.door-badge::after {
-  content: '';
-  position: absolute;
-  right: 2px;
-  top: 50%;
-  width: 2px;
-  height: 2px;
-  margin-top: -1px;
-  border-radius: 50%;
-  background: currentColor;
-  color: var(--advent-gold);
+  color: var(--muted);
 }
 .door-badge.open {
   background: var(--advent);
   border: 1.5px solid var(--advent);
-  opacity: 1;
-}
-.door-badge.open::after {
   color: #fff;
 }
 .door-badge.missed {
   border: 1.5px solid var(--advent);
-  opacity: 1;
-}
-.door-badge.missed::after {
   color: var(--advent);
 }
