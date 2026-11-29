@@ -1,0 +1,9 @@
+node_modules
+web/dist
+data
+.git
+.github
+**/*.test.js
+*.md
+compose.yaml
+.env*

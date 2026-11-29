@@ -1,0 +1,19 @@
+# Local test of the production image: `docker compose up --build` → http://localhost:8080
+services:
+  tracker:
+    build: .
+    image: eoy-countdown:local
+    ports:
+      - "8080:8080"
+    volumes:
+      - tracker-data:/data
+    environment:
+      TZ: Australia/Sydney
+      # Optional: defaults for the tracked range (can still be changed in the app's Dates panel)
+      # TRACK_START: "2026-11-26"
+      # TRACK_END: "2026-12-19"
+      # HOLIDAY_NAME: "Holiday"
+      # AWAY_START: "2026-12-03"   # seeds the "Weekend away" event on first run only
+      # AWAY_END: "2026-12-06"
+volumes:
+  tracker-data:
